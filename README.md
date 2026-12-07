@@ -35,15 +35,43 @@ test/LiquidationRegression.t.sol   # mock-based regression test, no fork needed
 script/Deploy.s.sol                # deployment (resolves Aave Pool from the provider)
 script/fork-test.sh                # convenience runner for build + fork tests
 foundry.toml                       # Foundry config (solc 0.8.24, optimizer on)
+Dockerfile                         # container image (Docker and Podman)
+.dockerignore                      # keep lib/, out/, cache/ out of the image
 lib/                               # aave-v3-core, forge-std, openzeppelin-contracts
 ```
 
-## Build & test
+## Run in a container — Docker or Podman (recommended)
+
+The same image works with either engine. Building runs
+`forge install` (pinned dependencies) and `forge build`; running the
+image runs the non-fork test suite by default. No private keys, no RPC
+URLs, no deployment — the contract is **not** deployed by this image.
+
+```bash
+# Docker
+docker build -t flashexecutor .
+docker run --rm flashexecutor
+
+# Podman
+podman build -t flashexecutor .
+podman run --rm flashexecutor
+```
+
+`docker run` / `podman run` executes
+`forge test --match-contract LiquidationRegressionTest` (mock-based,
+no fork needed). To run a different command inside the image instead,
+override the default, e.g. `docker run --rm flashexecutor forge build`.
+Fork tests need a live Arbitrum RPC, so run those natively (below).
+
+## Build & test natively (alternative)
 
 Requires [Foundry](https://book.getfoundry.sh/getting-started/installation).
 
 ```bash
-forge install   # fetch dependencies into lib/ (not committed)
+# Fetch dependencies into lib/ (not committed). The explicit pinned form
+# is required: bare `forge install` is a silent no-op in a fresh checkout
+# because this repo commits no git submodules (verified Dec 6, 2026).
+forge install foundry-rs/forge-std@v1.17.0 OpenZeppelin/openzeppelin-contracts@v5.7.0 aave/aave-v3-core@v1.19.4
 forge build
 
 # Fork tests against Arbitrum (public RPC is fine for reads):

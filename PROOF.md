@@ -263,3 +263,88 @@ rescue, and the liquidation approval regression (mock-based, no fork needed).
 
 No blockers. No output in this file was invented — both logs above are the
 verbatim recorded output of the commands shown.
+
+## Update — December 6, 2026, ~6:15 PM CST (00:15 UTC Dec 7) — container sweep
+
+Standing owner rules checked: no-Ollama-default and Docker-or-Podman-by-default.
+
+### Rule 1 — Ollama audit: none
+
+```
+$ grep -riE 'ollama|11434|localhost' --exclude-dir=lib --exclude-dir=out --exclude-dir=cache .
+(no matches, exit 1)
+```
+
+This repo has no AI of any kind — no Ollama, no local model, no
+localhost service. Nothing changed for Rule 1.
+
+### Rule 2 — Dockerfile added; native re-verification
+
+Files added: `Dockerfile` (Foundry image `ghcr.io/foundry-rs/foundry`,
+runs the pinned `forge install` + `forge build` at build time, defaults
+to the non-fork test suite; no deploy step, no keys) and `.dockerignore`
+(keeps `lib/`, `out/`, `cache/`, `.git/` out of the image context).
+`README.md` now documents container commands first (both `docker` and
+`podman` build/run), native Foundry second.
+
+Toolchain: `forge` Version 1.8.5 (same as the Dec 6, 4:21 PM run),
+solc 0.8.24.
+
+```
+$ ~/.foundry/bin/forge build
+```
+
+Exit code: **0** (`Compiler run successful with warnings:` — same
+lint/style warnings as the earlier run, no errors).
+
+```
+$ ~/.foundry/bin/forge test --match-contract LiquidationRegressionTest
+```
+
+Exit code: **0**
+
+```text
+No files changed, compilation skipped
+
+Ran 2 tests for test/LiquidationRegression.t.sol:LiquidationRegressionTest
+[PASS] test_liquidation_approvesPoolBeforeLiquidationCall() (gas: 164980)
+[PASS] test_liquidation_poolReceivedDebtRepayment() (gas: 165410)
+Suite result: ok. 2 passed; 0 failed; 0 skipped; finished in 5.78ms (1.15ms CPU time)
+
+Ran 1 test suite in 6.50ms (5.78ms CPU time): 2 tests passed, 0 failed, 0 skipped (2 total tests)
+```
+
+### Fresh-dependency check (validates the Dockerfile's install step)
+
+In a clean copy with no `lib/` (`/tmp/fe-test2`), the Dockerfile's
+exact sequence was run natively:
+
+```
+$ git init -q
+$ forge install foundry-rs/forge-std@v1.17.0 OpenZeppelin/openzeppelin-contracts@v5.7.0 aave/aave-v3-core@v1.19.4
+$ forge build
+$ forge test --match-contract LiquidationRegressionTest
+```
+
+All four steps succeeded: the pinned install fetched forge-std 1.17.0,
+OpenZeppelin 5.7.0 (`tag=v5.7.0@cab19933`), and Aave V3 core 1.19.4
+(`tag=v1.19.4@b74526a7`); build exit 0; non-fork tests 2 passed,
+0 failed. Two findings from this check:
+
+- Bare `forge install` (no arguments) does **not** work for this repo:
+  outside a git checkout it errors (`git submodule exited with code
+  128: fatal: not a git repository`), and with a `.gitmodules` file but
+  no committed submodule links it exits 0 while installing nothing.
+  That is why the Dockerfile and README use the explicit pinned
+  `forge install` form, and why `git init` precedes it in the image.
+- The Dockerfile's install pins match the versions in the local
+  verified `lib/` (forge-std 1.17.0, OpenZeppelin 5.7.0, Aave 1.19.4).
+
+### Image build: NOT verified
+
+`which docker podman` returns nothing on this machine — no container
+engine is installed, and none was installed for this check. The image
+has **not** been built, so the Dockerfile is unproven as an image; only
+its install/build/test steps were verified natively as above. Do not
+claim the image builds until someone runs `docker build` or
+`podman build` on a machine with an engine.

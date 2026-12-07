@@ -1,0 +1,5 @@
+# Keep build artefacts and fetched dependencies out of the image context.
+lib/
+out/
+cache/
+.git/
